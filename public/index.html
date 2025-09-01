@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monthly Expenditure Tracker</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #000;
+      color: #fff;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 90%;
+      max-width: 900px;
+      margin: 30px auto;
+      padding: 25px;
+      background: #111;
+      border-radius: 15px;
+      box-shadow: 0 0 20px rgba(30, 144, 255, 0.5);
+    }
+
+    h1 {
+      text-align: center;
+      color: #1e90ff;
+      margin-bottom: 20px;
+      font-size: 2.2rem;
+      text-shadow: 0px 0px 8px #1e90ff;
+    }
+
+    .form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    input, button, select {
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+      font-size: 14px;
+    }
+
+    input, select {
+      flex: 1;
+      min-width: 150px;
+    }
+
+    button {
+      background: #1e90ff;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #187bcd;
+      transform: scale(1.05);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    th, td {
+      padding: 12px;
+      text-align: center;
+      border-bottom: 1px solid #444;
+    }
+
+    th {
+      background: #1e90ff;
+      color: black;
+    }
+
+    tr:hover {
+      background: rgba(30, 144, 255, 0.2);
+    }
+
+    .summary {
+      margin-top: 20px;
+      padding: 15px;
+      background: #222;
+      border-left: 5px solid #1e90ff;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 30px;
+      font-size: 14px;
+      color: #888;
+    }
+
+    #loginBox {
+      text-align: center;
+    }
+    #loginBox input {
+      margin: 8px;
+      width: 80%;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="loginBox">
+    <h1>🔐 Login to Expense Tracker</h1>
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <br>
+    <button onclick="login()">Login</button>
+    <button onclick="register()">Register</button>
+    <p style="color:red;" id="loginMsg"></p>
+  </div>
+
+  <div class="container" id="app" style="display:none;">
+    <h1>⚡ Monthly Expenditure Tracker ⚡</h1>
+    <div class="form">
+      <input type="date" id="date">
+      <input type="text" id="category" placeholder="Category (e.g., Food)">
+      <input type="number" id="amount" placeholder="Amount">
+      <select id="paymentMode" onchange="toggleAppInput()">
+        <option value="">Select Payment Mode</option>
+        <option value="Cash">Cash</option>
+        <option value="Online">Online</option>
+      </select>
+      <input type="text" id="paymentApp" placeholder="Which App? (e.g., GPay)" style="display:none;">
+      <input type="text" id="note" placeholder="Note (optional)">
+      <button onclick="addExpense()">➕ Add Expense</button>
+      <button onclick="downloadExcel()">⬇️ Download Excel</button>
+    </div>
+
+    <table id="expenseTable">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Category</th>
+          <th>Amount</th>
+          <th>Mode</th>
+          <th>App</th>
+          <th>Note</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="summary">
+      <strong>Total Spent:</strong> ₹<span id="total">0</span>
+    </div>
+
+    <div class="footer">💡 Designed with ❤️ in Black & Electric Blue 💡</div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let total = 0;
+
+    function saveUsers(users) {
+      localStorage.setItem("users", JSON.stringify(users));
+    }
+
+    function getUsers() {
+      return JSON.parse(localStorage.getItem("users")) || {};
+    }
+
+    function login() {
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const users = getUsers();
+
+      if (users[username] && users[username].password === password) {
+        currentUser = username;
+        document.getElementById("loginBox").style.display = "none";
+        document.getElementById("app").style.display = "block";
+        loadExpenses();
+      } else {
+        document.getElementById("loginMsg").textContent = "Invalid username or password!";
+      }
+    }
+
+    function register() {
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const users = getUsers();
+
+      if (users[username]) {
+        document.getElementById("loginMsg").textContent = "User already exists!";
+        return;
+      }
+      if (!username || !password) {
+        document.getElementById("loginMsg").textContent = "Please enter username & password!";
+        return;
+      }
+
+      users[username] = { password: password, expenses: [] };
+      saveUsers(users);
+      document.getElementById("loginMsg").textContent = "✅ Registered! Now login.";
+    }
+
+    function toggleAppInput() {
+      const mode = document.getElementById("paymentMode").value;
+      const appInput = document.getElementById("paymentApp");
+      appInput.style.display = (mode === "Online") ? "block" : "none";
+    }
+
+    function addExpense() {
+      const date = document.getElementById("date").value;
+      const category = document.getElementById("category").value;
+      const amount = parseFloat(document.getElementById("amount").value);
+      const paymentMode = document.getElementById("paymentMode").value;
+      const paymentApp = document.getElementById("paymentApp").value;
+      const note = document.getElementById("note").value;
+
+      if (!date || !category || !amount || !paymentMode) {
+        alert("Please fill in all required fields!");
+        return;
+      }
+      if (paymentMode === "Online" && !paymentApp) {
+        alert("Please specify which app for online payments!");
+        return;
+      }
+
+      const users = getUsers();
+      users[currentUser].expenses.push({ date, category, amount, paymentMode, paymentApp, note });
+      saveUsers(users);
+
+      loadExpenses();
+
+      document.getElementById("date").value = "";
+      document.getElementById("category").value = "";
+      document.getElementById("amount").value = "";
+      document.getElementById("paymentMode").value = "";
+      document.getElementById("paymentApp").value = "";
+      document.getElementById("paymentApp").style.display = "none";
+      document.getElementById("note").value = "";
+    }
+
+    function loadExpenses() {
+      const users = getUsers();
+      const expenses = users[currentUser].expenses;
+      const tableBody = document.getElementById("expenseTable").getElementsByTagName("tbody")[0];
+      tableBody.innerHTML = "";
+      total = 0;
+
+      expenses.forEach(exp => {
+        const row = tableBody.insertRow();
+        row.insertCell(0).textContent = exp.date;
+        row.insertCell(1).textContent = exp.category;
+        row.insertCell(2).textContent = "₹" + exp.amount.toFixed(2);
+        row.insertCell(3).textContent = exp.paymentMode;
+        row.insertCell(4).textContent = exp.paymentApp || "-";
+        row.insertCell(5).textContent = exp.note;
+        total += exp.amount;
+      });
+
+      document.getElementById("total").textContent = total.toFixed(2);
+    }
+
+    function downloadExcel() {
+      alert("Excel download feature will be added later 🚀");
+    }
+  </script>
+</body>
+</html>
